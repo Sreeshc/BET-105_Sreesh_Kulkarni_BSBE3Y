@@ -1,0 +1,9 @@
+cat <<EOF > .gitignore
+unzipped_pdbs/
+stride_output/
+data/
+.snakemake/
+50K_pdbs.tar.gz
+__pycache__/
+EOF
+50k_pdbs.tar.gz
