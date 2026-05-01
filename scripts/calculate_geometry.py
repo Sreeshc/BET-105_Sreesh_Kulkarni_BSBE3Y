@@ -20,13 +20,24 @@ def get_centroid(residue):
     atoms = [atom.get_coord() for atom in residue if atom.get_name() not in ['N', 'CA', 'C', 'O']]
     return np.mean(atoms, axis=0) if atoms else residue['CA'].get_coord()
 
-def get_signed_angle(v1, v2, normal):
-    """Calculates signed angle between v1 and v2 around a normal axis."""
-    cos_theta = np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2))
-    angle = np.degrees(np.arccos(np.clip(cos_theta, -1.0, 1.0)))
+def signed_angle_3d(v1, v2, axis, degrees=True):
+    v1 = np.array(v1, dtype=float)
+    v2 = np.array(v2, dtype=float)
+    axis = np.array(axis, dtype=float)
+
+    v1 /= np.linalg.norm(v1)
+    v2 /= np.linalg.norm(v2)
+    axis /= np.linalg.norm(axis)
+
     cross = np.cross(v1, v2)
-    if np.dot(cross, normal) < 0: angle = -angle
-    return angle
+    dot = np.dot(v1, v2)
+
+    angle = np.arctan2(
+        np.dot(cross, axis),
+        dot
+    )
+
+    return np.degrees(angle) if degrees else angle
 
 def process_data():
     parser = PDBParser()
@@ -63,12 +74,10 @@ def process_data():
                 if ss_list[i]['res'] == 'ARG' and all(res['ss'] == 'H' for res in ss_list[i-1:i+2]):
                     # Neighbor (X) and Arginine (R)
                     r_prev, r_curr = res_list[i-1], res_list[i]
-                    
-                    v_prev = get_centroid(r_prev) - r_prev['CA'].get_coord()
-                    v_curr = get_centroid(r_curr) - r_curr['CA'].get_coord()
-                    normal = r_curr['CA'].get_coord() - r_prev['CA'].get_coord()
-                    
-                    angle = get_signed_angle(v_prev, v_curr, normal)
+                    v_prev = r_prev['CA'].get_coord() - get_centroid(r_prev)
+                    v_curr = r_curr['CA'].get_coord() - get_centroid(r_curr)
+                    helix_axis = r_curr['CA'].get_coord() - r_prev['CA'].get_coord()
+                    angle = signed_angle_3d(v_prev, v_curr, helix_axis)
                     size = SIZE_MAP.get(r_prev.get_resname(), 'Unknown')
                     
                     if size != 'Unknown':
